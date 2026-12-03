@@ -145,7 +145,7 @@ class H9
         Console.WriteLine("\n--- 5. /away silences only the NOT TRADING reminders");
         string reply = Plain((string)Away("8h"));
         Check("/away 8h answers with the end time and what stays on", reply.Contains("AWAY for 8h") && reply.Contains("until") && reply.Contains("RISK UNKNOWN") && reply.Contains("/back"));
-        Check("a clock time is refused and nothing is set", Plain((string)Away("18:00")).Contains("Clock times are not accepted") && ((DateTime)Get("awayUntilUtc")) > t.AddHours(7));
+        Check("a clock time is refused and nothing is set", Plain((string)Away("18:00")).Contains("no clock times") && ((DateTime)Get("awayUntilUtc")) > t.AddHours(7));
         ((IDictionary)Get("strategies")).Clear();
         Setting("RiskFloor", "L", "48000"); L.Positions.Clear(); L.Positions.Add(new Position { Instrument = mnq, MarketPosition = MarketPosition.Long, Quantity = 1, AveragePrice = 29400 });
         conn.PriceStatus = ConnectionStatus.Disconnected;                                     // data down while a position is held: RISK UNKNOWN

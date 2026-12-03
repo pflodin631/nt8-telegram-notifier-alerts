@@ -1544,14 +1544,9 @@ namespace NinjaTrader.NinjaScript.AddOns
         // The one place that says why an account cannot place a trade. Empty list = nothing found that blocks it.
         // Connection, data and lock reasons apply to every account, and a follower also gets the leader's. "No strategy enabled" only
         // applies to an account that is expected to run one (a follower goes by its leader).
-        public static List<string> Blockers(DtnTradeFacts f)
-        {
-            return Blockers(f, false);
-        }
-
         // assumeExpected: ask what would block the account if it were still expected to trade (used for an account whose expectation
         // ran out in the middle of an outage, so that "no strategy enabled" still counts as blocking it).
-        public static List<string> Blockers(DtnTradeFacts f, bool assumeExpected)
+        public static List<string> Blockers(DtnTradeFacts f, bool assumeExpected = false)
         {
             List<string> r = new List<string>();
             if (f == null)
@@ -1624,12 +1619,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 
         // What the NOT TRADING reminders go by: the blockers without the lock. A lock alone starts nothing (LOCKED already told you), and a
         // locked account is not asked about "no strategy enabled": the lock message tells you to switch the strategies off.
-        public static List<string> NagReasons(DtnTradeFacts f)
-        {
-            return NagReasons(f, false);
-        }
-
-        public static List<string> NagReasons(DtnTradeFacts f, bool assumeExpected)
+        public static List<string> NagReasons(DtnTradeFacts f, bool assumeExpected = false)
         {
             List<string> r = new List<string>();
             if (f == null)
@@ -1674,11 +1664,6 @@ namespace NinjaTrader.NinjaScript.AddOns
                 return true;
 
             const string usage = "Use a length like 8h, 2d or 90m (no clock times). The longest is 7d.";
-            if (t.IndexOf(':') >= 0 || t.EndsWith("am", StringComparison.Ordinal) || t.EndsWith("pm", StringComparison.Ordinal) || t.StartsWith("until", StringComparison.Ordinal) || t.StartsWith("at ", StringComparison.Ordinal))
-            {
-                error = "Clock times are not accepted. " + usage;
-                return false;
-            }
 
             char unit = t[t.Length - 1];
             double perUnit = unit == 'm' ? 60.0 : unit == 'h' ? 3600.0 : unit == 'd' ? 86400.0 : 0.0;
@@ -1735,6 +1720,7 @@ namespace NinjaTrader.NinjaScript.AddOns
         public const double MaxGapSeconds = 120;
 
         private DateTime blockedSince = DateTime.MinValue;
+        private DateTime episodeStart = DateTime.MinValue;       // when the episode really began: blockedSince restarts after a mute or a gap, this does not
         private DateTime clearSince = DateTime.MinValue;
         private DateTime nextDue = DateTime.MinValue;
         private DateTime last = DateTime.MinValue;
@@ -1777,6 +1763,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                 if (blockedSince == DateTime.MinValue)
                 {
                     blockedSince = now;
+                    episodeStart = now;
                     sent = 0;
                     active = false;
                     nextDue = now.AddSeconds(FirstSeconds);
@@ -1787,7 +1774,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                     active = true;
                     sent++;
                     nextDue = now.AddSeconds(sent <= 1 ? SecondSeconds : CapSeconds);
-                    r.BlockedSeconds = (now - blockedSince).TotalSeconds;
+                    r.BlockedSeconds = (now - episodeStart).TotalSeconds;
                     r.Reminders = sent;
                 }
                 return r;
@@ -1802,7 +1789,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                     if (active && !muted)
                     {
                         r.Event = lapsed ? DtnNagEvent.Lapsed : DtnNagEvent.PossibleAgain;
-                        r.BlockedSeconds = (clearSince - blockedSince).TotalSeconds;
+                        r.BlockedSeconds = (clearSince - episodeStart).TotalSeconds;
                         r.Reminders = sent;
                     }
                     blockedSince = DateTime.MinValue;

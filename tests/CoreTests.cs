@@ -1205,6 +1205,30 @@ internal static class CoreTests
         Eq("None", n.Tick(t, true, false, true, false).Event.ToString(), "the clock went back 3 minutes: no reminder");
         Eq("270:NotTrading", RunNag(n, ref t, 330, true, false, true, false), "...and the 5 minutes count from there, not from before");
 
+        // the "blocked for" figure counts from the real start of the episode, not from a restarted clock
+        t = t0; n = new DtnTradeNag();
+        RunNag(n, ref t, 600, true, false, true, false);                    // NOT TRADING sent
+        RunNag(n, ref t, 3 * 3600, true, false, true, true);               // away for 3 hours
+        double secs = -1;
+        for (int i = 0; i < 12; i++)
+        {
+            t = t.AddSeconds(30);
+            DtnNagResult r = n.Tick(t, true, false, true, false);
+            if (r.Event == DtnNagEvent.StillNotTrading) { secs = r.BlockedSeconds; break; }
+        }
+        Check(secs >= 3 * 3600 + 600, "after /away the reminder shows the whole time blocked, not the time since the away ended");
+        t = t0; n = new DtnTradeNag();
+        RunNag(n, ref t, 600, true, false, true, false);
+        RunNag(n, ref t, 3 * 3600, true, false, true, true);
+        RunNag(n, ref t, 60, true, false, true, false);
+        DtnNagResult ok = null;
+        for (int i = 0; i < 6 && (ok == null || ok.Event == DtnNagEvent.None); i++)
+        {
+            t = t.AddSeconds(30);
+            ok = n.Tick(t, false, false, true, false);
+        }
+        Check(ok != null && ok.Event == DtnNagEvent.PossibleAgain && ok.BlockedSeconds >= 3 * 3600, "POSSIBLE AGAIN also counts the muted time");
+
         // muted for a connection STILL UNSTABLE reports: nothing sent, episode kept, clock restarts when the mute ends
         t = t0; n = new DtnTradeNag();
         Eq("", RunNag(n, ref t, 3600, true, false, true, true), "muted: nothing in an hour");
@@ -1226,7 +1250,7 @@ internal static class CoreTests
             Check(!ok && !string.IsNullOrEmpty(err), "/away " + bad + " is refused");
         }
         DtnTrade.ParseAway("18:00", out s, out err);
-        Check(err.Contains("Clock times are not accepted"), "a clock time gets the clock-time message");
+        Check(err.Contains("no clock times"), "a clock time gets the usage text");
         DtnTrade.ParseAway("8d", out s, out err);
         Check(err.Contains("7d"), "too long names the limit");
 
